@@ -1,0 +1,45 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='460' viewBox='0 0 760 460' font-family='Segoe UI, Arial, sans-serif'>
+<rect width='100%' height='100%' fill='white'/>
+<text x='380' y='32' text-anchor='middle' font-size='18' font-weight='600'>Пропущенные мошеннические сообщения</text>
+<line x1='80' x2='730' y1='370' y2='370' stroke='#e3e3e3'/>
+<text x='72' y='374' text-anchor='end' font-size='12' fill='#555'>0</text>
+<line x1='80' x2='730' y1='308' y2='308' stroke='#e3e3e3'/>
+<text x='72' y='312' text-anchor='end' font-size='12' fill='#555'>5000</text>
+<line x1='80' x2='730' y1='246' y2='246' stroke='#e3e3e3'/>
+<text x='72' y='250' text-anchor='end' font-size='12' fill='#555'>10000</text>
+<line x1='80' x2='730' y1='184' y2='184' stroke='#e3e3e3'/>
+<text x='72' y='188' text-anchor='end' font-size='12' fill='#555'>15000</text>
+<line x1='80' x2='730' y1='122' y2='122' stroke='#e3e3e3'/>
+<text x='72' y='126' text-anchor='end' font-size='12' fill='#555'>20000</text>
+<line x1='80' x2='730' y1='60' y2='60' stroke='#e3e3e3'/>
+<text x='72' y='64' text-anchor='end' font-size='12' fill='#555'>25000</text>
+<text transform='translate(22,215) rotate(-90)' text-anchor='middle' font-size='13' fill='#333'>Количество пропусков</text>
+<rect x='118.833' y='315.316' width='43.6667' height='54.684' fill='#2a6fdb'/>
+<text x='140.667' y='310.316' text-anchor='middle' font-size='11' fill='#333'>4410</text>
+<rect x='166.5' y='362.473' width='43.6667' height='7.5268' fill='#e0663a'/>
+<text x='188.333' y='357.473' text-anchor='middle' font-size='11' fill='#333'>607</text>
+<rect x='214.167' y='345.101' width='43.6667' height='24.8992' fill='#2f9e6b'/>
+<text x='236' y='340.101' text-anchor='middle' font-size='11' fill='#333'>2008</text>
+<text x='188.333' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 10%</text>
+<rect x='335.5' y='208.254' width='43.6667' height='161.746' fill='#2a6fdb'/>
+<text x='357.333' y='203.254' text-anchor='middle' font-size='11' fill='#333'>13044</text>
+<rect x='383.167' y='347.618' width='43.6667' height='22.382' fill='#e0663a'/>
+<text x='405' y='342.618' text-anchor='middle' font-size='11' fill='#333'>1805</text>
+<rect x='430.833' y='295.786' width='43.6667' height='74.214' fill='#2f9e6b'/>
+<text x='452.667' y='290.786' text-anchor='middle' font-size='11' fill='#333'>5985</text>
+<text x='405' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 30%</text>
+<rect x='552.167' y='95.6004' width='43.6667' height='274.4' fill='#2a6fdb'/>
+<text x='574' y='90.6004' text-anchor='middle' font-size='11' fill='#333'>22129</text>
+<rect x='599.833' y='332.961' width='43.6667' height='37.0388' fill='#e0663a'/>
+<text x='621.667' y='327.961' text-anchor='middle' font-size='11' fill='#333'>2987</text>
+<rect x='647.5' y='246.174' width='43.6667' height='123.826' fill='#2f9e6b'/>
+<text x='669.333' y='241.174' text-anchor='middle' font-size='11' fill='#333'>9986</text>
+<text x='621.667' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 50%</text>
+<line x1='80' x2='730' y1='370' y2='370' stroke='#333'/>
+<rect x='120' y='422' width='14' height='14' fill='#2a6fdb'/>
+<text x='140' y='434' font-size='13'>Оба признака (И)</text>
+<rect x='330' y='422' width='14' height='14' fill='#e0663a'/>
+<text x='350' y='434' font-size='13'>Хотя бы один (ИЛИ)</text>
+<rect x='540' y='422' width='14' height='14' fill='#2f9e6b'/>
+<text x='560' y='434' font-size='13'>Только внешняя ссылка</text>
+</svg>
