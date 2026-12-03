@@ -1,0 +1,51 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='460' viewBox='0 0 760 460' font-family='Segoe UI, Arial, sans-serif'>
+<rect width='100%' height='100%' fill='white'/>
+<text x='380' y='32' text-anchor='middle' font-size='18' font-weight='600'>Ошибочно помеченные обычные сообщения</text>
+<line x1='80' x2='730' y1='370' y2='370' stroke='#e3e3e3'/>
+<text x='72' y='374' text-anchor='end' font-size='12' fill='#555'>0</text>
+<line x1='80' x2='730' y1='331.25' y2='331.25' stroke='#e3e3e3'/>
+<text x='72' y='335.25' text-anchor='end' font-size='12' fill='#555'>5000</text>
+<line x1='80' x2='730' y1='292.5' y2='292.5' stroke='#e3e3e3'/>
+<text x='72' y='296.5' text-anchor='end' font-size='12' fill='#555'>10000</text>
+<line x1='80' x2='730' y1='253.75' y2='253.75' stroke='#e3e3e3'/>
+<text x='72' y='257.75' text-anchor='end' font-size='12' fill='#555'>15000</text>
+<line x1='80' x2='730' y1='215' y2='215' stroke='#e3e3e3'/>
+<text x='72' y='219' text-anchor='end' font-size='12' fill='#555'>20000</text>
+<line x1='80' x2='730' y1='176.25' y2='176.25' stroke='#e3e3e3'/>
+<text x='72' y='180.25' text-anchor='end' font-size='12' fill='#555'>25000</text>
+<line x1='80' x2='730' y1='137.5' y2='137.5' stroke='#e3e3e3'/>
+<text x='72' y='141.5' text-anchor='end' font-size='12' fill='#555'>30000</text>
+<line x1='80' x2='730' y1='98.75' y2='98.75' stroke='#e3e3e3'/>
+<text x='72' y='102.75' text-anchor='end' font-size='12' fill='#555'>35000</text>
+<line x1='80' x2='730' y1='60' y2='60' stroke='#e3e3e3'/>
+<text x='72' y='64' text-anchor='end' font-size='12' fill='#555'>40000</text>
+<text transform='translate(22,215) rotate(-90)' text-anchor='middle' font-size='13' fill='#333'>Количество ложных тревог</text>
+<rect x='118.833' y='328.452' width='43.6667' height='41.5478' fill='#2a6fdb'/>
+<text x='140.667' y='323.452' text-anchor='middle' font-size='11' fill='#333'>5361</text>
+<rect x='166.5' y='61.1857' width='43.6667' height='308.814' fill='#e0663a'/>
+<text x='188.333' y='56.1857' text-anchor='middle' font-size='11' fill='#333'>39847</text>
+<rect x='214.167' y='159.068' width='43.6667' height='210.932' fill='#2f9e6b'/>
+<text x='236' y='154.068' text-anchor='middle' font-size='11' fill='#333'>27217</text>
+<text x='188.333' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 10%</text>
+<rect x='335.5' y='338.016' width='43.6667' height='31.9842' fill='#2a6fdb'/>
+<text x='357.333' y='333.016' text-anchor='middle' font-size='11' fill='#333'>4127</text>
+<rect x='383.167' y='130.92' width='43.6667' height='239.08' fill='#e0663a'/>
+<text x='405' y='125.92' text-anchor='middle' font-size='11' fill='#333'>30849</text>
+<rect x='430.833' y='206.545' width='43.6667' height='163.455' fill='#2f9e6b'/>
+<text x='452.667' y='201.545' text-anchor='middle' font-size='11' fill='#333'>21091</text>
+<text x='405' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 30%</text>
+<rect x='552.167' y='346.502' width='43.6667' height='23.498' fill='#2a6fdb'/>
+<text x='574' y='341.502' text-anchor='middle' font-size='11' fill='#333'>3032</text>
+<rect x='599.833' y='199.453' width='43.6667' height='170.547' fill='#e0663a'/>
+<text x='621.667' y='194.453' text-anchor='middle' font-size='11' fill='#333'>22006</text>
+<rect x='647.5' y='252.75' width='43.6667' height='117.25' fill='#2f9e6b'/>
+<text x='669.333' y='247.75' text-anchor='middle' font-size='11' fill='#333'>15129</text>
+<text x='621.667' y='392' text-anchor='middle' font-size='13'>Доля мошеннических 50%</text>
+<line x1='80' x2='730' y1='370' y2='370' stroke='#333'/>
+<rect x='120' y='422' width='14' height='14' fill='#2a6fdb'/>
+<text x='140' y='434' font-size='13'>Оба признака (И)</text>
+<rect x='330' y='422' width='14' height='14' fill='#e0663a'/>
+<text x='350' y='434' font-size='13'>Хотя бы один (ИЛИ)</text>
+<rect x='540' y='422' width='14' height='14' fill='#2f9e6b'/>
+<text x='560' y='434' font-size='13'>Только внешняя ссылка</text>
+</svg>
