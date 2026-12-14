@@ -7,6 +7,9 @@
 //
 // Результаты: таблица в консоли, файл results.csv и два графика в формате SVG
 // (misses.svg — пропуски, false_alarms.svg — ложные тревоги).
+// После расчёта доступна ручная проверка правил для введённых признаков.
+//
+// Порядок в файле: типы и константы -> прототипы функций -> main() -> реализации.
 //
 // Сборка:  g++ -std=c++17 -O2 -o filter filter.cpp
 
@@ -14,7 +17,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -36,9 +38,9 @@
 #include <windows.h>
 #endif
 
-// ---------------------------------------------------------------------------
-// Модель сообщения
-// ---------------------------------------------------------------------------
+// ===========================================================================
+// Типы данных и константы
+// ===========================================================================
 
 // Признаки сообщения — единственное, что «видит» фильтр.
 struct Features {
@@ -53,130 +55,231 @@ struct Message {
     bool isFraud;
 };
 
-// Вероятности признаков для каждого типа сообщений (по условию задачи).
-constexpr double P_URGENT_NORMAL = 0.20;
-constexpr double P_LINK_NORMAL   = 0.30;
-constexpr double P_URGENT_FRAUD  = 0.70;
-constexpr double P_LINK_FRAUD    = 0.80;
-
-constexpr int MESSAGES_PER_RUN = 100000;
-constexpr std::uint32_t SEED   = 20261127;  // фиксированное зерно — воспроизводимость
-
-class MessageGenerator {
-public:
-    explicit MessageGenerator(std::uint32_t seed) : rng_(seed), uni_(0.0, 1.0) {}
-
-    Message next(double fraudShare) {
-        Message m;
-        m.isFraud = chance(fraudShare);
-        // Признаки внутри каждого типа появляются независимо друг от друга.
-        if (m.isFraud) {
-            m.features.urgent = chance(P_URGENT_FRAUD);
-            m.features.link   = chance(P_LINK_FRAUD);
-        } else {
-            m.features.urgent = chance(P_URGENT_NORMAL);
-            m.features.link   = chance(P_LINK_NORMAL);
-        }
-        return m;
-    }
-
-private:
-    bool chance(double p) { return uni_(rng_) < p; }
-
-    std::mt19937 rng_;
-    std::uniform_real_distribution<double> uni_;
-};
-
-// ---------------------------------------------------------------------------
-// Правила обнаружения. Получают ТОЛЬКО признаки, истинный тип им недоступен.
-// ---------------------------------------------------------------------------
-
+// Правило обнаружения: по признакам возвращает true, если нужна тревога.
 using Rule = bool (*)(const Features&);
 
-bool ruleBoth(const Features& f)   { return f.urgent && f.link; }  // оба признака
-bool ruleAny(const Features& f)    { return f.urgent || f.link; }  // хотя бы один
-bool ruleLink(const Features& f)   { return f.link; }              // есть ссылка
-
 struct RuleInfo {
-    const char* name;      // полное название
-    const char* shortName; // короткое название для графиков
-    Rule fn;
+    const char* name;  // название правила
+    Rule fn;           // функция правила
 };
 
-const std::array<RuleInfo, 3> RULES = {{
-    {"Оба признака (И)",       "Оба (И)",       ruleBoth},
-    {"Хотя бы один (ИЛИ)",     "Хотя бы один",  ruleAny},
-    {"Только внешняя ссылка",  "Ссылка",        ruleLink},
-}};
-
-const std::array<double, 3> FRAUD_SHARES = {0.10, 0.30, 0.50};
-
-// ---------------------------------------------------------------------------
-// Подсчёт результатов
-// ---------------------------------------------------------------------------
-
+// Итоги одного эксперимента (одно правило, одна доля мошенничества).
 struct Result {
     double fraudShare = 0;
     int ruleIndex = 0;
     long total = 0;
     long fraud = 0;        // всего мошеннических
     long normal = 0;       // всего обычных
-    long detected = 0;     // TP: мошенническое и помечено
-    long missed = 0;       // FN: мошенническое и не помечено
-    long falseAlarm = 0;   // FP: обычное, но помечено
-    long correctPass = 0;  // TN: обычное и не помечено
-
-    double accuracy() const { return double(detected + correctPass) / total; }
-    double missRate() const { return fraud ? double(missed) / fraud : 0; }
-    double falseAlarmRate() const { return normal ? double(falseAlarm) / normal : 0; }
+    long detected = 0;     // мошенническое и помечено (обнаружено)
+    long missed = 0;       // мошенническое и не помечено (пропуск)
+    long falseAlarm = 0;   // обычное, но помечено (ложная тревога)
+    long correctPass = 0;  // обычное и не помечено (верный пропуск)
 };
 
+// Теоретические вероятности для сравнения с моделированием.
+struct Theory {
+    double tpr;       // P(тревога | мошенническое)
+    double fpr;       // P(тревога | обычное)
+    double accuracy;  // ожидаемая доля верных решений
+};
+
+// Вероятности признаков для каждого типа сообщений (по условию задачи).
+const double P_URGENT_NORMAL = 0.20;
+const double P_LINK_NORMAL   = 0.30;
+const double P_URGENT_FRAUD  = 0.70;
+const double P_LINK_FRAUD    = 0.80;
+
+const int MESSAGES_PER_RUN = 100000;
+const std::uint32_t SEED   = 20261127;  // фиксированное зерно — воспроизводимость
+
+const std::array<double, 3> FRAUD_SHARES = {0.10, 0.30, 0.50};
+
+// ===========================================================================
+// Прототипы функций
+// ===========================================================================
+
+// Генерация сообщений
+bool chance(std::mt19937& rng, double p);
+Message generateMessage(std::mt19937& rng, double fraudShare);
+
+// Правила обнаружения (получают только признаки, истинный тип им недоступен)
+bool ruleBoth(const Features& f);  // тревога, если есть оба признака
+bool ruleAny(const Features& f);   // тревога, если есть хотя бы один признак
+bool ruleLink(const Features& f);  // тревога, если есть внешняя ссылка
+
+// Эксперимент и его оценка
+Result runExperiment(double fraudShare, int ruleIndex, std::uint32_t seed);
+double accuracy(const Result& r);
+double missRate(const Result& r);
+double falseAlarmRate(const Result& r);
+Theory theory(double fraudShare, int ruleIndex);
+int bestRule(const std::vector<Result>& results, int shareIndex);
+
+// Проверка правил
+bool verifyRules();
+double fraudProbability(const Features& f, double fraudShare);
+void manualCheck();
+
+// Вывод результатов
+std::string pct(double x, int digits = 1);
+int utf8Length(const std::string& s);
+std::string padRight(const std::string& s, int width);
+std::string padLeft(const std::string& s, int width);
+void printTable(const std::vector<Result>& results);
+void writeCsv(const std::vector<Result>& results, const std::string& path);
+void writeBarChart(const std::vector<Result>& results, const std::string& path,
+                   const std::string& title, const std::string& yLabel,
+                   long Result::*field);
+
+// Таблица правил (использует прототипы выше).
+const std::array<RuleInfo, 3> RULES = {{
+    {"Оба признака (И)",      ruleBoth},
+    {"Хотя бы один (ИЛИ)",    ruleAny},
+    {"Только внешняя ссылка", ruleLink},
+}};
+
+// ===========================================================================
+// Главная функция
+// ===========================================================================
+
+int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#endif
+
+    // 1. Проверка правил на всех четырёх сочетаниях признаков.
+    if (!verifyRules()) return 1;
+
+    // 2. Моделирование: 3 доли мошенничества x 3 правила.
+    // Для одной доли все правила получают одно и то же зерно, то есть
+    // сравниваются на одном и том же наборе сообщений.
+    std::vector<Result> results;
+    for (int s = 0; s < (int)FRAUD_SHARES.size(); ++s)
+        for (int k = 0; k < (int)RULES.size(); ++k)
+            results.push_back(runExperiment(FRAUD_SHARES[s], k, SEED + (std::uint32_t)s));
+
+    // 3. Вывод таблицы и лучшего правила для каждой доли.
+    printTable(results);
+    std::cout << "Лучшее правило по доле верных решений:\n";
+    for (int s = 0; s < (int)FRAUD_SHARES.size(); ++s) {
+        const int best = bestRule(results, s);
+        std::cout << "  доля " << pct(FRAUD_SHARES[s], 0) << ": " << RULES[best].name << " ("
+                  << pct(accuracy(results[s * 3 + best]), 2) << ")\n";
+    }
+
+    // 4. Сохранение таблицы и графиков в файлы.
+    writeCsv(results, "results.csv");
+    writeBarChart(results, "misses.svg", "Пропущенные мошеннические сообщения",
+                  "Количество пропусков", &Result::missed);
+    writeBarChart(results, "false_alarms.svg", "Ошибочно помеченные обычные сообщения",
+                  "Количество ложных тревог", &Result::falseAlarm);
+    std::cout << "\nФайлы: results.csv, misses.svg, false_alarms.svg\n";
+
+    // 5. Ручная проверка правил.
+    manualCheck();
+    return 0;
+}
+
+// ===========================================================================
+// Реализации функций
+// ===========================================================================
+
+// ----- Генерация сообщений -------------------------------------------------
+
+// Возвращает true с вероятностью p.
+bool chance(std::mt19937& rng, double p) {
+    std::uniform_real_distribution<double> uni(0.0, 1.0);
+    return uni(rng) < p;
+}
+
+// Создаёт одно сообщение: сначала тип, затем независимо два признака.
+Message generateMessage(std::mt19937& rng, double fraudShare) {
+    Message m;
+    m.isFraud = chance(rng, fraudShare);
+    if (m.isFraud) {
+        m.features.urgent = chance(rng, P_URGENT_FRAUD);
+        m.features.link   = chance(rng, P_LINK_FRAUD);
+    } else {
+        m.features.urgent = chance(rng, P_URGENT_NORMAL);
+        m.features.link   = chance(rng, P_LINK_NORMAL);
+    }
+    return m;
+}
+
+// ----- Правила обнаружения -------------------------------------------------
+
+bool ruleBoth(const Features& f) { return f.urgent && f.link; }
+bool ruleAny(const Features& f)  { return f.urgent || f.link; }
+bool ruleLink(const Features& f) { return f.link; }
+
+// ----- Эксперимент и его оценка --------------------------------------------
+
+// Генерирует MESSAGES_PER_RUN сообщений, применяет правило и считает исходы.
 Result runExperiment(double fraudShare, int ruleIndex, std::uint32_t seed) {
-    MessageGenerator gen(seed);
+    std::mt19937 rng(seed);
     Result r;
     r.fraudShare = fraudShare;
     r.ruleIndex = ruleIndex;
     const Rule rule = RULES[ruleIndex].fn;
 
     for (int i = 0; i < MESSAGES_PER_RUN; ++i) {
-        const Message m = gen.next(fraudShare);
+        const Message m = generateMessage(rng, fraudShare);
         const bool alarm = rule(m.features);  // решение — только по признакам
 
         // Проверка правильности решения по истинному типу.
         ++r.total;
         if (m.isFraud) {
             ++r.fraud;
-            alarm ? ++r.detected : ++r.missed;
+            if (alarm) ++r.detected; else ++r.missed;
         } else {
             ++r.normal;
-            alarm ? ++r.falseAlarm : ++r.correctPass;
+            if (alarm) ++r.falseAlarm; else ++r.correctPass;
         }
     }
     return r;
 }
 
-// Теоретические значения для сравнения с моделированием.
-struct Theory { double tpr, fpr, accuracy; };
+double accuracy(const Result& r) {
+    return double(r.detected + r.correctPass) / r.total;
+}
 
-Theory theory(double p, int ruleIndex) {
-    auto prob = [&](double pu, double pl) {
+double missRate(const Result& r) {
+    return r.fraud ? double(r.missed) / r.fraud : 0;
+}
+
+double falseAlarmRate(const Result& r) {
+    return r.normal ? double(r.falseAlarm) / r.normal : 0;
+}
+
+// Теоретические вероятности тревоги и доля верных решений для правила.
+Theory theory(double fraudShare, int ruleIndex) {
+    auto alarmProb = [ruleIndex](double pu, double pl) {
         switch (ruleIndex) {
-            case 0:  return pu * pl;                     // И
-            case 1:  return 1 - (1 - pu) * (1 - pl);     // ИЛИ
-            default: return pl;                          // ссылка
+            case 0:  return pu * pl;                  // И
+            case 1:  return 1 - (1 - pu) * (1 - pl);  // ИЛИ
+            default: return pl;                       // ссылка
         }
     };
     Theory t;
-    t.tpr = prob(P_URGENT_FRAUD, P_LINK_FRAUD);
-    t.fpr = prob(P_URGENT_NORMAL, P_LINK_NORMAL);
-    t.accuracy = p * t.tpr + (1 - p) * (1 - t.fpr);
+    t.tpr = alarmProb(P_URGENT_FRAUD, P_LINK_FRAUD);
+    t.fpr = alarmProb(P_URGENT_NORMAL, P_LINK_NORMAL);
+    t.accuracy = fraudShare * t.tpr + (1 - fraudShare) * (1 - t.fpr);
     return t;
 }
 
-// ---------------------------------------------------------------------------
-// Проверка правил на всех четырёх сочетаниях двух признаков
-// ---------------------------------------------------------------------------
+// Номер правила с наибольшей долей верных решений для доли shareIndex.
+int bestRule(const std::vector<Result>& results, int shareIndex) {
+    int best = 0;
+    for (int k = 1; k < (int)RULES.size(); ++k)
+        if (accuracy(results[shareIndex * 3 + k]) > accuracy(results[shareIndex * 3 + best]))
+            best = k;
+    return best;
+}
 
+// ----- Проверка правил -----------------------------------------------------
+
+// Проверяет решения всех правил на четырёх сочетаниях двух признаков.
 bool verifyRules() {
     // Ожидаемые решения: {И, ИЛИ, Ссылка}
     struct Case { Features f; std::array<bool, 3> expected; };
@@ -209,17 +312,9 @@ bool verifyRules() {
     return allOk;
 }
 
-// ---------------------------------------------------------------------------
-// Ручная проверка: пользователь сам задаёт признаки письма
-// ---------------------------------------------------------------------------
-
-// Вспомогательные функции вывода (определены ниже).
-std::string pct(double x, int digits);
-std::string padRight(const std::string& s, int width);
-
 // Вероятность того, что письмо с такими признаками мошенническое (формула Байеса).
 double fraudProbability(const Features& f, double fraudShare) {
-    auto likelihood = [&](double pu, double pl) {
+    auto likelihood = [&f](double pu, double pl) {
         return (f.urgent ? pu : 1 - pu) * (f.link ? pl : 1 - pl);
     };
     const double lf = fraudShare * likelihood(P_URGENT_FRAUD, P_LINK_FRAUD);
@@ -227,6 +322,7 @@ double fraudProbability(const Features& f, double fraudShare) {
     return lf / (lf + ln);
 }
 
+// Ручная проверка: пользователь вводит признаки и видит решения правил.
 void manualCheck() {
     std::cout << "\n=== Ручная проверка правил ===\n"
               << "Введите два признака письма через пробел (0 — нет, 1 — есть):\n"
@@ -258,30 +354,33 @@ void manualCheck() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Вывод: таблица, CSV, SVG-графики
-// ---------------------------------------------------------------------------
+// ----- Вывод результатов ---------------------------------------------------
 
-std::string pct(double x, int digits = 1) {
+// Число в процентах: 0.1234 -> "12.3%".
+std::string pct(double x, int digits) {
     std::ostringstream s;
     s << std::fixed << std::setprecision(digits) << x * 100 << "%";
     return s.str();
 }
 
 // std::setw считает байты, а русская буква в UTF-8 занимает 2 байта,
-// поэтому для текста выравниваем вручную по числу символов.
+// поэтому текст выравнивается вручную по числу символов.
 int utf8Length(const std::string& s) {
     int chars = 0;
-    for (unsigned char ch : s) if ((ch & 0xC0) != 0x80) ++chars;
+    for (unsigned char ch : s)
+        if ((ch & 0xC0) != 0x80) ++chars;
     return chars;
 }
+
 std::string padRight(const std::string& s, int width) {
     return s + std::string(std::max(0, width - utf8Length(s)), ' ');
 }
+
 std::string padLeft(const std::string& s, int width) {
     return std::string(std::max(0, width - utf8Length(s)), ' ') + s;
 }
 
+// Печатает таблицу девяти результатов.
 void printTable(const std::vector<Result>& results) {
     std::cout << "Результаты моделирования (по " << MESSAGES_PER_RUN
               << " сообщений в каждом сочетании)\n";
@@ -294,18 +393,19 @@ void printTable(const std::vector<Result>& results) {
     for (const Result& r : results) {
         const Theory t = theory(r.fraudShare, r.ruleIndex);
         std::cout << padRight(pct(r.fraudShare, 0), 7)
-                  << padRight(RULES[r.ruleIndex].name, 24);
-        std::cout << std::right
+                  << padRight(RULES[r.ruleIndex].name, 24)
+                  << std::right
                   << std::setw(10) << r.fraud
                   << std::setw(11) << r.detected
                   << std::setw(11) << r.missed
                   << std::setw(10) << r.falseAlarm
-                  << std::setw(10) << pct(r.accuracy(), 2)
+                  << std::setw(10) << pct(accuracy(r), 2)
                   << std::setw(10) << pct(t.accuracy, 2) << "\n";
     }
     std::cout << "\n";
 }
 
+// Сохраняет все результаты в CSV (открывается в Excel).
 void writeCsv(const std::vector<Result>& results, const std::string& path) {
     std::ofstream out(path, std::ios::binary);
     out << "\xEF\xBB\xBF";  // BOM, чтобы Excel правильно открыл кириллицу
@@ -316,14 +416,14 @@ void writeCsv(const std::vector<Result>& results, const std::string& path) {
     for (const Result& r : results) {
         out << r.fraudShare << ";" << RULES[r.ruleIndex].name << ";" << r.total << ";"
             << r.fraud << ";" << r.normal << ";" << r.detected << ";" << r.missed << ";"
-            << r.falseAlarm << ";" << r.correctPass << ";" << r.accuracy() << ";"
-            << r.missRate() << ";" << r.falseAlarmRate() << ";"
+            << r.falseAlarm << ";" << r.correctPass << ";" << accuracy(r) << ";"
+            << missRate(r) << ";" << falseAlarmRate(r) << ";"
             << theory(r.fraudShare, r.ruleIndex).accuracy << "\n";
     }
 }
 
-// Сгруппированная столбчатая диаграмма: группы — доли мошенничества,
-// столбцы внутри группы — правила.
+// Сгруппированная столбчатая диаграмма в SVG: группы — доли мошенничества,
+// столбцы внутри группы — правила; field — какой счётчик рисовать.
 void writeBarChart(const std::vector<Result>& results, const std::string& path,
                    const std::string& title, const std::string& yLabel,
                    long Result::*field) {
@@ -337,7 +437,7 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
     // Округляем верх шкалы до «красивого» числа.
     long step = 5000;
     while (maxVal / step > 8) step *= 2;
-    long yMax = ((maxVal + step - 1) / step) * step;
+    const long yMax = ((maxVal + step - 1) / step) * step;
 
     std::ofstream s(path, std::ios::binary);
     s << "<svg xmlns='http://www.w3.org/2000/svg' width='" << W << "' height='" << H
@@ -348,7 +448,7 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
 
     // Сетка и подписи оси Y
     for (long v = 0; v <= yMax; v += step) {
-        double y = top + plotH - double(v) / yMax * plotH;
+        const double y = top + plotH - double(v) / yMax * plotH;
         s << "<line x1='" << left << "' x2='" << left + plotW << "' y1='" << y << "' y2='" << y
           << "' stroke='#e3e3e3'/>\n";
         s << "<text x='" << left - 8 << "' y='" << y + 4
@@ -357,17 +457,17 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
     s << "<text transform='translate(22," << top + plotH / 2
       << ") rotate(-90)' text-anchor='middle' font-size='13' fill='#333'>" << yLabel << "</text>\n";
 
+    // Столбцы
     const int groups = 3, bars = 3;
     const double groupW = double(plotW) / groups;
     const double barW = groupW * 0.22;
     for (int g = 0; g < groups; ++g) {
-        double gx = left + g * groupW + (groupW - bars * barW) / 2;
+        const double gx = left + g * groupW + (groupW - bars * barW) / 2;
         for (int b = 0; b < bars; ++b) {
-            const Result& r = results[g * bars + b];
-            long v = r.*field;
-            double h = double(v) / yMax * plotH;
-            double x = gx + b * barW;
-            double y = top + plotH - h;
+            const long v = results[g * bars + b].*field;
+            const double h = double(v) / yMax * plotH;
+            const double x = gx + b * barW;
+            const double y = top + plotH - h;
             s << "<rect x='" << x + 2 << "' y='" << y << "' width='" << barW - 4 << "' height='" << h
               << "' fill='" << colors[b] << "'/>\n";
             s << "<text x='" << x + barW / 2 << "' y='" << y - 5
@@ -390,43 +490,4 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
         lx += 210;
     }
     s << "</svg>\n";
-}
-
-// ---------------------------------------------------------------------------
-
-int main() {
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-#endif
-
-    if (!verifyRules()) return 1;
-
-    std::vector<Result> results;
-    for (std::size_t s = 0; s < FRAUD_SHARES.size(); ++s)
-        for (int k = 0; k < (int)RULES.size(); ++k)
-            // Одно и то же зерно для всех правил при данной доле: правила
-            // сравниваются на одном и том же наборе сообщений.
-            results.push_back(runExperiment(FRAUD_SHARES[s], k, SEED + (std::uint32_t)s));
-
-    printTable(results);
-
-    // Лучшее правило по доле верных решений для каждой доли мошенничества.
-    std::cout << "Лучшее правило по доле верных решений:\n";
-    for (std::size_t s = 0; s < FRAUD_SHARES.size(); ++s) {
-        int best = 0;
-        for (int k = 1; k < 3; ++k)
-            if (results[s * 3 + k].accuracy() > results[s * 3 + best].accuracy()) best = k;
-        std::cout << "  доля " << pct(FRAUD_SHARES[s], 0) << ": " << RULES[best].name << " ("
-                  << pct(results[s * 3 + best].accuracy(), 2) << ")\n";
-    }
-
-    writeCsv(results, "results.csv");
-    writeBarChart(results, "misses.svg", "Пропущенные мошеннические сообщения",
-                  "Количество пропусков", &Result::missed);
-    writeBarChart(results, "false_alarms.svg", "Ошибочно помеченные обычные сообщения",
-                  "Количество ложных тревог", &Result::falseAlarm);
-    std::cout << "\nФайлы: results.csv, misses.svg, false_alarms.svg\n";
-
-    manualCheck();
-    return 0;
 }
