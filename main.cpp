@@ -65,13 +65,12 @@ struct RuleInfo {
 struct Result {
     double fraudShare = 0;
     int ruleIndex = 0;
-    long total = 0;
-    long fraud = 0;        // всего мошеннических
-    long normal = 0;       // всего обычных
-    long detected = 0;     // мошенническое и помечено (обнаружено)
-    long missed = 0;       // мошенническое и не помечено (пропуск)
-    long falseAlarm = 0;   // обычное, но помечено (ложная тревога)
-    long correctPass = 0;  // обычное и не помечено (верный пропуск)
+    long fraud = 0;       // всего мошеннических
+    long normal = 0;      // всего обычных
+    long missed = 0;      // мошенническое, но не помечено (пропуск)
+    long falseAlarm = 0;  // обычное, но помечено (ложная тревога)
+    // Остальное вычисляется: обнаружено = fraud − missed,
+    // верно пропущено = normal − falseAlarm, всего = fraud + normal.
 };
 
 // Вероятности признаков для каждого типа сообщений (по условию задачи).
@@ -221,13 +220,12 @@ std::array<Result, RULE_COUNT> runExperiment(double fraudShare, std::uint32_t se
 
             // Проверка правильности решения по истинному типу.
             Result& r = res[k];
-            ++r.total;
             if (m.isFraud) {
                 ++r.fraud;
-                if (alarm) ++r.detected; else ++r.missed;
+                if (!alarm) ++r.missed;
             } else {
                 ++r.normal;
-                if (alarm) ++r.falseAlarm; else ++r.correctPass;
+                if (alarm) ++r.falseAlarm;
             }
         }
     }
@@ -235,7 +233,7 @@ std::array<Result, RULE_COUNT> runExperiment(double fraudShare, std::uint32_t se
 }
 
 double accuracy(const Result& r) {
-    return double(r.detected + r.correctPass) / r.total;
+    return double(r.fraud - r.missed + r.normal - r.falseAlarm) / (r.fraud + r.normal);
 }
 
 // Ожидаемая (теоретическая) доля верных решений правила: p·TPR + (1 − p)(1 − FPR).
@@ -276,12 +274,10 @@ bool verifyRules() {
 
     // Для каждого правила выводятся ожидаемое и фактически полученное решение.
     auto yn = [](bool b) { return padRight(b ? "тревога" : "—", 8); };
-    std::cout << "Проверка правил на всех сочетаниях признаков (ожидаемое / фактическое)\n";
-    std::cout << "  С | Л | " << padRight("Оба (И)", 17) << "| " << padRight("Хотя бы один", 17)
-              << "| " << padRight("Только ссылка", 17) << "| Итог\n";
-    std::cout << "    |   | ";
-    for (int k = 0; k < RULE_COUNT; ++k) std::cout << padRight("ожид.", 8) << padRight("факт.", 9) << "| ";
-    std::cout << "\n  " << std::string(72, '-') << "\n";
+    std::cout << "Проверка правил на всех сочетаниях признаков (ожидаемое / фактическое)\n"
+                 "  С | Л | Оба (И)          | Хотя бы один     | Только ссылка    | Итог\n"
+                 "    |   | ожид.   факт.    | ожид.   факт.    | ожид.   факт.    |\n"
+              << "  " << std::string(72, '-') << "\n";
     bool allOk = true;
     for (const Case& c : cases) {
         bool ok = true;
@@ -386,7 +382,7 @@ void printTable(const std::vector<Result>& results) {
                   << padRight(RULES[r.ruleIndex].name, 24)
                   << std::right
                   << std::setw(10) << r.fraud
-                  << std::setw(11) << r.detected
+                  << std::setw(11) << r.fraud - r.missed
                   << std::setw(11) << r.missed
                   << std::setw(10) << r.falseAlarm
                   << std::setw(10) << pct(accuracy(r), 2)
@@ -409,9 +405,9 @@ bool writeCsv(const std::vector<Result>& results, const std::string& path) {
            "Доля верных решений;Доля пропусков;Доля ложных тревог;Теоретическая точность\n";
     out << std::fixed << std::setprecision(4);
     for (const Result& r : results) {
-        out << r.fraudShare << ";" << RULES[r.ruleIndex].name << ";" << r.total << ";"
-            << r.fraud << ";" << r.normal << ";" << r.detected << ";" << r.missed << ";"
-            << r.falseAlarm << ";" << r.correctPass << ";" << accuracy(r) << ";"
+        out << r.fraudShare << ";" << RULES[r.ruleIndex].name << ";" << r.fraud + r.normal << ";"
+            << r.fraud << ";" << r.normal << ";" << r.fraud - r.missed << ";" << r.missed << ";"
+            << r.falseAlarm << ";" << r.normal - r.falseAlarm << ";" << accuracy(r) << ";"
             << double(r.missed) / r.fraud << ";" << double(r.falseAlarm) / r.normal << ";"
             << expectedAccuracy(r.fraudShare, r.ruleIndex) << "\n";
     }
