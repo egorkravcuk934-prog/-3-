@@ -94,6 +94,8 @@ const std::uint32_t SEED   = 20261127;  // фиксированное зерно
 
 const std::array<double, 3> FRAUD_SHARES = {0.10, 0.30, 0.50};
 
+const int RULE_COUNT = 3;  // число правил обнаружения
+
 // ===========================================================================
 // Прототипы функций
 // ===========================================================================
@@ -108,7 +110,7 @@ bool ruleAny(const Features& f);   // тревога, если есть хотя
 bool ruleLink(const Features& f);  // тревога, если есть внешняя ссылка
 
 // Эксперимент и его оценка
-Result runExperiment(double fraudShare, int ruleIndex, std::uint32_t seed);
+std::array<Result, RULE_COUNT> runExperiment(double fraudShare, std::uint32_t seed);
 double accuracy(const Result& r);
 double missRate(const Result& r);
 double falseAlarmRate(const Result& r);
@@ -132,7 +134,7 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
                    long Result::*field);
 
 // Таблица правил (использует прототипы выше).
-const std::array<RuleInfo, 3> RULES = {{
+const std::array<RuleInfo, RULE_COUNT> RULES = {{
     {"Оба признака (И)",      ruleBoth},
     {"Хотя бы один (ИЛИ)",    ruleAny},
     {"Только внешняя ссылка", ruleLink},
@@ -152,12 +154,13 @@ int main() {
     if (!verifyRules()) return 1;
 
     // 2. Моделирование: 3 доли мошенничества x 3 правила.
-    // Для одной доли все правила получают одно и то же зерно, то есть
-    // сравниваются на одном и том же наборе сообщений.
+    // Для каждой доли набор из 100 000 сообщений генерируется один раз,
+    // и к каждому сообщению сразу применяются все три правила.
     std::vector<Result> results;
-    for (int s = 0; s < (int)FRAUD_SHARES.size(); ++s)
-        for (int k = 0; k < (int)RULES.size(); ++k)
-            results.push_back(runExperiment(FRAUD_SHARES[s], k, SEED + (std::uint32_t)s));
+    for (int s = 0; s < (int)FRAUD_SHARES.size(); ++s) {
+        const std::array<Result, RULE_COUNT> r = runExperiment(FRAUD_SHARES[s], SEED + (std::uint32_t)s);
+        results.insert(results.end(), r.begin(), r.end());
+    }
 
     // 3. Вывод таблицы и лучшего правила для каждой доли.
     printTable(results);
@@ -165,7 +168,7 @@ int main() {
     for (int s = 0; s < (int)FRAUD_SHARES.size(); ++s) {
         const int best = bestRule(results, s);
         std::cout << "  доля " << pct(FRAUD_SHARES[s], 0) << ": " << RULES[best].name << " ("
-                  << pct(accuracy(results[s * 3 + best]), 2) << ")\n";
+                  << pct(accuracy(results[s * RULE_COUNT + best]), 2) << ")\n";
     }
 
     // 4. Сохранение таблицы и графиков в файлы.
@@ -215,29 +218,34 @@ bool ruleLink(const Features& f) { return f.link; }
 
 // ----- Эксперимент и его оценка --------------------------------------------
 
-// Генерирует MESSAGES_PER_RUN сообщений, применяет правило и считает исходы.
-Result runExperiment(double fraudShare, int ruleIndex, std::uint32_t seed) {
+// Генерирует MESSAGES_PER_RUN сообщений один раз и применяет к каждому
+// сообщению все правила. Возвращает итоги для каждого правила.
+std::array<Result, RULE_COUNT> runExperiment(double fraudShare, std::uint32_t seed) {
     std::mt19937 rng(seed);
-    Result r;
-    r.fraudShare = fraudShare;
-    r.ruleIndex = ruleIndex;
-    const Rule rule = RULES[ruleIndex].fn;
+    std::array<Result, RULE_COUNT> res;
+    for (int k = 0; k < RULE_COUNT; ++k) {
+        res[k].fraudShare = fraudShare;
+        res[k].ruleIndex = k;
+    }
 
     for (int i = 0; i < MESSAGES_PER_RUN; ++i) {
         const Message m = generateMessage(rng, fraudShare);
-        const bool alarm = rule(m.features);  // решение — только по признакам
+        for (int k = 0; k < RULE_COUNT; ++k) {
+            const bool alarm = RULES[k].fn(m.features);  // решение — только по признакам
 
-        // Проверка правильности решения по истинному типу.
-        ++r.total;
-        if (m.isFraud) {
-            ++r.fraud;
-            if (alarm) ++r.detected; else ++r.missed;
-        } else {
-            ++r.normal;
-            if (alarm) ++r.falseAlarm; else ++r.correctPass;
+            // Проверка правильности решения по истинному типу.
+            Result& r = res[k];
+            ++r.total;
+            if (m.isFraud) {
+                ++r.fraud;
+                if (alarm) ++r.detected; else ++r.missed;
+            } else {
+                ++r.normal;
+                if (alarm) ++r.falseAlarm; else ++r.correctPass;
+            }
         }
     }
-    return r;
+    return res;
 }
 
 double accuracy(const Result& r) {
@@ -271,8 +279,8 @@ Theory theory(double fraudShare, int ruleIndex) {
 // Номер правила с наибольшей долей верных решений для доли shareIndex.
 int bestRule(const std::vector<Result>& results, int shareIndex) {
     int best = 0;
-    for (int k = 1; k < (int)RULES.size(); ++k)
-        if (accuracy(results[shareIndex * 3 + k]) > accuracy(results[shareIndex * 3 + best]))
+    for (int k = 1; k < RULE_COUNT; ++k)
+        if (accuracy(results[shareIndex * RULE_COUNT + k]) > accuracy(results[shareIndex * RULE_COUNT + best]))
             best = k;
     return best;
 }
@@ -297,7 +305,7 @@ bool verifyRules() {
     for (const Case& c : cases) {
         bool ok = true;
         std::array<bool, 3> got{};
-        for (int k = 0; k < 3; ++k) {
+        for (int k = 0; k < RULE_COUNT; ++k) {
             got[k] = RULES[k].fn(c.f);
             ok = ok && (got[k] == c.expected[k]);
         }
