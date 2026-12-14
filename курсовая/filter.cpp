@@ -294,7 +294,7 @@ int bestRule(const std::vector<Result>& results, int shareIndex) {
 // Проверяет решения всех правил на четырёх сочетаниях двух признаков.
 bool verifyRules() {
     // Ожидаемые решения: {И, ИЛИ, Ссылка}
-    struct Case { Features f; std::array<bool, 3> expected; };
+    struct Case { Features f; std::array<bool, RULE_COUNT> expected; };
     const Case cases[] = {
         {{false, false}, {false, false, false}},
         {{false, true }, {false, true,  true }},
@@ -302,22 +302,27 @@ bool verifyRules() {
         {{true,  true }, {true,  true,  true }},
     };
 
-    std::cout << "Проверка правил на всех сочетаниях признаков\n";
-    std::cout << "  Срочность | Ссылка | Оба (И) | Хотя бы один | Ссылка  | Итог\n";
-    std::cout << "  ----------+--------+---------+--------------+---------+-----\n";
+    // Для каждого правила выводятся ожидаемое и фактически полученное решение.
+    auto yn = [](bool b) { return padRight(b ? "тревога" : "—", 8); };
+    std::cout << "Проверка правил на всех сочетаниях признаков (ожидаемое / фактическое)\n";
+    std::cout << "  С | Л | " << padRight("Оба (И)", 17) << "| " << padRight("Хотя бы один", 17)
+              << "| " << padRight("Только ссылка", 17) << "| Итог\n";
+    std::cout << "    |   | ";
+    for (int k = 0; k < RULE_COUNT; ++k) std::cout << padRight("ожид.", 8) << padRight("факт.", 9) << "| ";
+    std::cout << "\n  " << std::string(72, '-') << "\n";
     bool allOk = true;
     for (const Case& c : cases) {
         bool ok = true;
-        std::array<bool, 3> got{};
+        std::array<bool, RULE_COUNT> got{};
         for (int k = 0; k < RULE_COUNT; ++k) {
             got[k] = RULES[k].fn(c.f);
             ok = ok && (got[k] == c.expected[k]);
         }
         allOk = allOk && ok;
-        auto yn = [](bool b) { return b ? "тревога" : "  —    "; };
-        std::cout << "      " << c.f.urgent << "     |   " << c.f.link << "    | "
-                  << yn(got[0]) << " |   " << yn(got[1]) << "    | " << yn(got[2])
-                  << " | " << (ok ? "OK" : "ОШИБКА") << "\n";
+        std::cout << "  " << c.f.urgent << " | " << c.f.link << " | ";
+        for (int k = 0; k < RULE_COUNT; ++k)
+            std::cout << yn(c.expected[k]) << yn(got[k]) << " | ";
+        std::cout << (ok ? "OK" : "ОШИБКА") << "\n";
     }
     std::cout << (allOk ? "Все 4 сочетания обработаны верно.\n\n"
                         : "ОБНАРУЖЕНА ОШИБКА В ПРАВИЛАХ!\n\n");
@@ -395,11 +400,13 @@ std::string padLeft(const std::string& s, int width) {
 // Печатает таблицу девяти результатов.
 void printTable(const std::vector<Result>& results) {
     std::cout << "Результаты моделирования (по " << MESSAGES_PER_RUN
-              << " сообщений в каждом сочетании)\n";
+              << " сообщений в каждом сочетании)\n"
+              << "Точн.факт — доля верных решений по моделированию, "
+              << "Точн.ожид — ожидаемая по теоретическому расчёту\n";
     std::cout << padRight("Доля", 7) << padRight("Правило", 24)
               << padLeft("Мошенн.", 10) << padLeft("Обнаруж.", 11)
               << padLeft("Пропущ.", 11) << padLeft("Ложные", 10)
-              << padLeft("Точность", 10) << padLeft("Теория", 10) << "\n";
+              << padLeft("Точн.факт", 10) << padLeft("Точн.ожид", 10) << "\n";
     std::cout << std::string(93, '-') << "\n";
 
     for (const Result& r : results) {
