@@ -38,9 +38,7 @@
 #include <windows.h>
 #endif
 
-// ===========================================================================
-// Типы данных и константы
-// ===========================================================================
+// ----- Типы данных и константы -----
 
 // Признаки сообщения — единственное, что «видит» фильтр.
 struct Features {
@@ -76,13 +74,6 @@ struct Result {
     long correctPass = 0;  // обычное и не помечено (верный пропуск)
 };
 
-// Теоретические вероятности для сравнения с моделированием.
-struct Theory {
-    double tpr;       // P(тревога | мошенническое)
-    double fpr;       // P(тревога | обычное)
-    double accuracy;  // ожидаемая доля верных решений
-};
-
 // Вероятности признаков для каждого типа сообщений (по условию задачи).
 const double P_URGENT_NORMAL = 0.20;
 const double P_LINK_NORMAL   = 0.30;
@@ -96,9 +87,7 @@ const std::array<double, 3> FRAUD_SHARES = {0.10, 0.30, 0.50};
 
 const int RULE_COUNT = 3;  // число правил обнаружения
 
-// ===========================================================================
-// Прототипы функций
-// ===========================================================================
+// ----- Прототипы функций -----
 
 // Генерация сообщений
 bool chance(std::mt19937& rng, double p);
@@ -112,9 +101,7 @@ bool ruleLink(const Features& f);  // тревога, если есть внеш
 // Эксперимент и его оценка
 std::array<Result, RULE_COUNT> runExperiment(double fraudShare, std::uint32_t seed);
 double accuracy(const Result& r);
-double missRate(const Result& r);
-double falseAlarmRate(const Result& r);
-Theory theory(double fraudShare, int ruleIndex);
+double expectedAccuracy(double fraudShare, int ruleIndex);
 int bestRule(const std::vector<Result>& results, int shareIndex);
 
 // Проверка правил
@@ -140,9 +127,7 @@ const std::array<RuleInfo, RULE_COUNT> RULES = {{
     {"Только внешняя ссылка", ruleLink},
 }};
 
-// ===========================================================================
-// Главная функция
-// ===========================================================================
+// ----- Главная функция -----
 
 int main() {
 #ifdef _WIN32
@@ -188,13 +173,10 @@ int main() {
     return 0;
 }
 
-// ===========================================================================
-// Реализации функций
-// ===========================================================================
+// ----- Реализации функций -----
 
-// ----- Генерация сообщений -------------------------------------------------
+// ----- Генерация сообщений -----
 
-// Возвращает true с вероятностью p.
 bool chance(std::mt19937& rng, double p) {
     std::uniform_real_distribution<double> uni(0.0, 1.0);
     return uni(rng) < p;
@@ -214,13 +196,13 @@ Message generateMessage(std::mt19937& rng, double fraudShare) {
     return m;
 }
 
-// ----- Правила обнаружения -------------------------------------------------
+// ----- Правила обнаружения -----
 
 bool ruleBoth(const Features& f) { return f.urgent && f.link; }
 bool ruleAny(const Features& f)  { return f.urgent || f.link; }
 bool ruleLink(const Features& f) { return f.link; }
 
-// ----- Эксперимент и его оценка --------------------------------------------
+// ----- Эксперимент и его оценка -----
 
 // Генерирует MESSAGES_PER_RUN сообщений один раз и применяет к каждому
 // сообщению все правила. Возвращает итоги для каждого правила.
@@ -256,16 +238,8 @@ double accuracy(const Result& r) {
     return double(r.detected + r.correctPass) / r.total;
 }
 
-double missRate(const Result& r) {
-    return r.fraud ? double(r.missed) / r.fraud : 0;
-}
-
-double falseAlarmRate(const Result& r) {
-    return r.normal ? double(r.falseAlarm) / r.normal : 0;
-}
-
-// Теоретические вероятности тревоги и доля верных решений для правила.
-Theory theory(double fraudShare, int ruleIndex) {
+// Ожидаемая (теоретическая) доля верных решений правила: p·TPR + (1 − p)(1 − FPR).
+double expectedAccuracy(double fraudShare, int ruleIndex) {
     auto alarmProb = [ruleIndex](double pu, double pl) {
         switch (ruleIndex) {
             case 0:  return pu * pl;                  // И
@@ -273,11 +247,9 @@ Theory theory(double fraudShare, int ruleIndex) {
             default: return pl;                       // ссылка
         }
     };
-    Theory t;
-    t.tpr = alarmProb(P_URGENT_FRAUD, P_LINK_FRAUD);
-    t.fpr = alarmProb(P_URGENT_NORMAL, P_LINK_NORMAL);
-    t.accuracy = fraudShare * t.tpr + (1 - fraudShare) * (1 - t.fpr);
-    return t;
+    const double tpr = alarmProb(P_URGENT_FRAUD, P_LINK_FRAUD);    // P(тревога | мошенническое)
+    const double fpr = alarmProb(P_URGENT_NORMAL, P_LINK_NORMAL);  // P(тревога | обычное)
+    return fraudShare * tpr + (1 - fraudShare) * (1 - fpr);
 }
 
 // Номер правила с наибольшей долей верных решений для доли shareIndex.
@@ -289,7 +261,7 @@ int bestRule(const std::vector<Result>& results, int shareIndex) {
     return best;
 }
 
-// ----- Проверка правил -----------------------------------------------------
+// ----- Проверка правил -----
 
 // Проверяет решения всех правил на четырёх сочетаниях двух признаков.
 bool verifyRules() {
@@ -371,7 +343,7 @@ void manualCheck() {
     }
 }
 
-// ----- Вывод результатов ---------------------------------------------------
+// ----- Вывод результатов -----
 
 // Число в процентах: 0.1234 -> "12.3%".
 std::string pct(double x, int digits) {
@@ -410,7 +382,6 @@ void printTable(const std::vector<Result>& results) {
     std::cout << std::string(93, '-') << "\n";
 
     for (const Result& r : results) {
-        const Theory t = theory(r.fraudShare, r.ruleIndex);
         std::cout << padRight(pct(r.fraudShare, 0), 7)
                   << padRight(RULES[r.ruleIndex].name, 24)
                   << std::right
@@ -419,7 +390,7 @@ void printTable(const std::vector<Result>& results) {
                   << std::setw(11) << r.missed
                   << std::setw(10) << r.falseAlarm
                   << std::setw(10) << pct(accuracy(r), 2)
-                  << std::setw(10) << pct(t.accuracy, 2) << "\n";
+                  << std::setw(10) << pct(expectedAccuracy(r.fraudShare, r.ruleIndex), 2) << "\n";
     }
     std::cout << "\n";
 }
@@ -441,8 +412,8 @@ bool writeCsv(const std::vector<Result>& results, const std::string& path) {
         out << r.fraudShare << ";" << RULES[r.ruleIndex].name << ";" << r.total << ";"
             << r.fraud << ";" << r.normal << ";" << r.detected << ";" << r.missed << ";"
             << r.falseAlarm << ";" << r.correctPass << ";" << accuracy(r) << ";"
-            << missRate(r) << ";" << falseAlarmRate(r) << ";"
-            << theory(r.fraudShare, r.ruleIndex).accuracy << "\n";
+            << double(r.missed) / r.fraud << ";" << double(r.falseAlarm) / r.normal << ";"
+            << expectedAccuracy(r.fraudShare, r.ruleIndex) << "\n";
     }
     out.close();
     if (out.fail()) {
