@@ -128,8 +128,8 @@ int utf8Length(const std::string& s);
 std::string padRight(const std::string& s, int width);
 std::string padLeft(const std::string& s, int width);
 void printTable(const std::vector<Result>& results);
-void writeCsv(const std::vector<Result>& results, const std::string& path);
-void writeBarChart(const std::vector<Result>& results, const std::string& path,
+bool writeCsv(const std::vector<Result>& results, const std::string& path);
+bool writeBarChart(const std::vector<Result>& results, const std::string& path,
                    const std::string& title, const std::string& yLabel,
                    long Result::*field);
 
@@ -171,13 +171,17 @@ int main() {
                   << pct(accuracy(results[s * RULE_COUNT + best]), 2) << ")\n";
     }
 
-    // 4. Сохранение таблицы и графиков в файлы.
-    writeCsv(results, "results.csv");
-    writeBarChart(results, "misses.svg", "Пропущенные мошеннические сообщения",
-                  "Количество пропусков", &Result::missed);
-    writeBarChart(results, "false_alarms.svg", "Ошибочно помеченные обычные сообщения",
-                  "Количество ложных тревог", &Result::falseAlarm);
-    std::cout << "\nФайлы: results.csv, misses.svg, false_alarms.svg\n";
+    // 4. Сохранение таблицы и графиков в файлы (каждая функция сообщает,
+    // если файл не удалось открыть или записать).
+    const bool csvOk = writeCsv(results, "results.csv");
+    const bool missOk = writeBarChart(results, "misses.svg", "Пропущенные мошеннические сообщения",
+                                      "Количество пропусков", &Result::missed);
+    const bool alarmOk = writeBarChart(results, "false_alarms.svg", "Ошибочно помеченные обычные сообщения",
+                                       "Количество ложных тревог", &Result::falseAlarm);
+    if (csvOk && missOk && alarmOk)
+        std::cout << "\nФайлы сохранены: results.csv, misses.svg, false_alarms.svg\n";
+    else
+        std::cout << "\nНе все файлы удалось сохранить (см. сообщения об ошибках выше).\n";
 
     // 5. Ручная проверка правил.
     manualCheck();
@@ -414,8 +418,13 @@ void printTable(const std::vector<Result>& results) {
 }
 
 // Сохраняет все результаты в CSV (открывается в Excel).
-void writeCsv(const std::vector<Result>& results, const std::string& path) {
+// Возвращает false, если файл не удалось открыть или записать.
+bool writeCsv(const std::vector<Result>& results, const std::string& path) {
     std::ofstream out(path, std::ios::binary);
+    if (!out.is_open()) {
+        std::cerr << "Ошибка: не удалось открыть файл " << path << " для записи\n";
+        return false;
+    }
     out << "\xEF\xBB\xBF";  // BOM, чтобы Excel правильно открыл кириллицу
     out << "Доля мошеннических;Правило;Всего;Мошеннических;Обычных;"
            "Обнаружено;Пропущено;Ложные тревоги;Верно пропущено;"
@@ -428,11 +437,18 @@ void writeCsv(const std::vector<Result>& results, const std::string& path) {
             << missRate(r) << ";" << falseAlarmRate(r) << ";"
             << theory(r.fraudShare, r.ruleIndex).accuracy << "\n";
     }
+    out.close();
+    if (out.fail()) {
+        std::cerr << "Ошибка: не удалось записать файл " << path << "\n";
+        return false;
+    }
+    return true;
 }
 
 // Сгруппированная столбчатая диаграмма в SVG: группы — доли мошенничества,
 // столбцы внутри группы — правила; field — какой счётчик рисовать.
-void writeBarChart(const std::vector<Result>& results, const std::string& path,
+// Возвращает false, если файл не удалось открыть или записать.
+bool writeBarChart(const std::vector<Result>& results, const std::string& path,
                    const std::string& title, const std::string& yLabel,
                    long Result::*field) {
     const int W = 760, H = 460;
@@ -448,6 +464,10 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
     const long yMax = ((maxVal + step - 1) / step) * step;
 
     std::ofstream s(path, std::ios::binary);
+    if (!s.is_open()) {
+        std::cerr << "Ошибка: не удалось открыть файл " << path << " для записи\n";
+        return false;
+    }
     s << "<svg xmlns='http://www.w3.org/2000/svg' width='" << W << "' height='" << H
       << "' viewBox='0 0 " << W << " " << H << "' font-family='Segoe UI, Arial, sans-serif'>\n";
     s << "<rect width='100%' height='100%' fill='white'/>\n";
@@ -498,4 +518,10 @@ void writeBarChart(const std::vector<Result>& results, const std::string& path,
         lx += 210;
     }
     s << "</svg>\n";
+    s.close();
+    if (s.fail()) {
+        std::cerr << "Ошибка: не удалось записать файл " << path << "\n";
+        return false;
+    }
+    return true;
 }
