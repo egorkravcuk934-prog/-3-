@@ -11,7 +11,7 @@
 //
 // Порядок в файле: типы и константы -> прототипы функций -> main() -> реализации.
 //
-// Сборка:  g++ -std=c++17 -O2 -o filter filter.cpp
+// Сборка:  g++ -std=c++17 -O2 -o course-work main.cpp
 
 #include <algorithm>
 #include <array>
