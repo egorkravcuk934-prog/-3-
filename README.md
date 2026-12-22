@@ -6,27 +6,17 @@
 
 [Общий отчёт в PDF](report.pdf) · [общий отчёт в Word](reports/Курсовая%20работа%20-%20вариант%203.docx) · [таблица результатов](results.csv)
 
-## Распределение задач и индивидуальных частей
+## Индивидуальные отчёты
 
-Предлагаемое распределение ответственности за компоненты проекта и подготовку индивидуальных отчётов. Целевая доля трудоёмкости — 20 % на каждого участника; распределение подлежит согласованию с фактическим вкладом.
+У каждого участника свой отчёт. Общие разделы в них одинаковые, а в разделе «Индивидуальная часть» участник разбирает свою группу функций: как они работают, что показала проверка и какой из этого вывод.
 
-| Участник | Индивидуальная часть | Функции | Доля |
-|---|---|---|---:|
-| Кокорев Дмитрий Дмитриевич | Алгоритмы фильтрации и автоматическое тестирование | `ruleBoth`, `ruleAny`, `ruleLink`, `verifyRules` | 20 % |
-| Колесник Пётр Александрович | Генерация сообщений и моделирование | `chance`, `generateMessage`, `runExperiment` | 20 % |
-| Кравчук Егор Андреевич | Главный алгоритм и оценка эффективности | `main`, `accuracy`, `bestRule` | 20 % |
-| Хабин Егор Сергеевич | Вывод, сохранение и визуализация результатов | `pct`, `utf8Length`, `padRight`, `padLeft`, `printTable`, `writeCsv`, `writeBarChart` | 20 % |
-| Ревенков Артём Александрович | Теоретические расчёты и ручная проверка | `expectedAccuracy`, `fraudProbability`, `manualCheck` | 20 % |
-
-Подготовлены индивидуальные отчёты по указанному распределению. Каждый включает описание закреплённых функций, их блок-схемы и результаты контрольного запуска. Перед сдачей участники подтверждают соответствие индивидуальных частей фактическому вкладу.
-
-| Участник | PDF | Word |
-|---|---|---|
-| Кокорев Д. Д. | [PDF](reports/individual/kokorev.pdf) | [DOCX](reports/individual/kokorev.docx) |
-| Колесник П. А. | [PDF](reports/individual/kolesnik.pdf) | [DOCX](reports/individual/kolesnik.docx) |
-| Кравчук Е. А. | [PDF](reports/individual/kravchuk.pdf) | [DOCX](reports/individual/kravchuk.docx) |
-| Хабин Е. С. | [PDF](reports/individual/khabin.pdf) | [DOCX](reports/individual/khabin.docx) |
-| Ревенков А. А. | [PDF](reports/individual/revenkov.pdf) | [DOCX](reports/individual/revenkov.docx) |
+| Участник | Индивидуальная часть | Функции | Отчёт |
+|---|---|---|---|
+| Кокорев Д.Д. | Правила обнаружения и их проверка | `ruleBoth`, `ruleAny`, `ruleLink`, `verifyRules` | [PDF](reports/individual/kokorev.pdf), [Word](reports/individual/kokorev.docx) |
+| Колесник П.А. | Генерация сообщений и эксперимент | `chance`, `generateMessage`, `runExperiment` | [PDF](reports/individual/kolesnik.pdf), [Word](reports/individual/kolesnik.docx) |
+| Кравчук Е.А. | Главная функция и оценка точности правил | `main`, `accuracy`, `bestRule` | [PDF](reports/individual/kravchuk.pdf), [Word](reports/individual/kravchuk.docx) |
+| Ревенков А.А. | Теоретический расчёт и ручная проверка | `expectedAccuracy`, `fraudProbability`, `manualCheck` | [PDF](reports/individual/revenkov.pdf), [Word](reports/individual/revenkov.docx) |
+| Хабин Е.С. | Вывод и сохранение результатов | `pct`, `utf8Length`, `padRight`, `padLeft`, `printTable`, `writeCsv`, `writeBarChart` | [PDF](reports/individual/khabin.pdf), [Word](reports/individual/khabin.docx) |
 
 В общем отчёте приведены схемы всех 20 именованных функций (22 рисунка): `main` и `writeBarChart` имеют по две части с парными соединителями. У каждой функции один конечный блок, ветви соединяются до входа в следующий блок; значения результатов показаны отдельно от конечных блоков.
 
@@ -55,6 +45,13 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic -o course-work main.cpp
 | 1 | 1 | тревога | тревога | тревога |
 
 После расчёта открывается режим ручной проверки. Нужно ввести два признака, например `1 0`. Программа покажет решение каждого правила и вероятность того, что такое письмо мошенническое. Для выхода введите `q`.
+
+Отдельные функции проверяет программа [tests/check_functions.cpp](tests/check_functions.cpp). Она вызывает их на простых примерах и печатает результаты, которые приведены в индивидуальных отчётах:
+
+```sh
+g++ -std=c++17 -O2 -o check-functions tests/check_functions.cpp
+./check-functions
+```
 
 ## Эксперимент
 
