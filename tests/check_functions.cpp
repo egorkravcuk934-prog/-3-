@@ -1,4 +1,4 @@
-// Проверка отдельных функций main.cpp для индивидуальных отчётов.
+// Контрольный пример и проверка отдельных функций main.cpp для отчётов.
 // Вызывает функции программы и печатает фактические значения (ключ=значение).
 //
 // Сборка из корня проекта:
@@ -11,6 +11,7 @@
 #include <cstdio>
 
 // Прототипы
+void checkControlExample();
 void checkRules();
 void checkGeneration();
 void checkAccuracy();
@@ -25,6 +26,7 @@ int main() {
     SetConsoleOutputCP(CP_UTF8);
 #endif
     std::cout << std::boolalpha << std::fixed << std::setprecision(4);
+    checkControlExample();
     checkRules();
     checkGeneration();
     checkAccuracy();
@@ -56,6 +58,38 @@ int countInFile(const std::string& path, const std::string& what) {
     int n = 0;
     for (std::size_t pos = s.find(what); pos != std::string::npos; pos = s.find(what, pos + what.size())) ++n;
     return n;
+}
+
+// Контрольный пример: 10 заданных сообщений, те же, что в ручном расчёте отчёта.
+void checkControlExample() {
+    const std::vector<Message> messages = {
+        {{true, true}, true},    {{true, true}, true},    {{true, true}, true},   {{true, false}, true},
+        {{false, false}, false}, {{false, false}, false}, {{false, false}, false},
+        {{false, true}, false},  {{true, false}, false},  {{true, false}, false},
+    };
+    std::vector<Result> results(RULE_COUNT);
+    for (std::size_t i = 0; i < messages.size(); ++i) {
+        const Message& m = messages[i];
+        std::string decisions;
+        for (int k = 0; k < RULE_COUNT; ++k) {
+            const bool alarm = RULES[k].fn(m.features);
+            decisions += alarm ? '1' : '0';
+            Result& r = results[k];
+            ++(m.isFraud ? r.fraud : r.normal);
+            if (m.isFraud && !alarm) ++r.missed;
+            if (!m.isFraud && alarm) ++r.falseAlarm;
+        }
+        show("control.msg" + std::to_string(i + 1),
+             std::string(m.isFraud ? "М" : "О") + (m.features.urgent ? "1" : "0") + (m.features.link ? "1" : "0") + decisions);
+    }
+    for (int k = 0; k < RULE_COUNT; ++k) {
+        const std::string key = "control." + std::to_string(k);
+        show(key + ".detected", results[k].fraud - results[k].missed);
+        show(key + ".missed", results[k].missed);
+        show(key + ".falseAlarm", results[k].falseAlarm);
+        show(key + ".accuracy", accuracy(results[k]));
+    }
+    show("control.best", bestRule(results, 0));
 }
 
 // ruleBoth, ruleAny, ruleLink: все сочетания и доли тревог на модельных данных.
